@@ -1,4 +1,4 @@
-# Casos de Uso — Prioridad ALTA (CU01 – CU15)
+# Casos de Uso (CU01 – CU15)
 
 ---
 
@@ -571,3 +571,462 @@
 | :--- | :--- |
 | 1. Firma de webhook inválida | 1.1 Rechazar solicitud con HTTP 401 y registrar alerta en logs de seguridad |
 | 2. Pago rechazado o cancelado | 2.1 Marcar la donación como `Rechazado` sin modificar el estado `General` del usuario y notificar al estudiante |
+
+## CU16 — Consultar historial de donaciones y descargar recibo
+
+### Identificación
+
+| Campo | Información |
+| :--- | :--- |
+| Autor | David Rojas |
+| Nombre | Consultar historial de donaciones y descargar recibo |
+| Descripción | Permite al estudiante revisar todas las donaciones mensuales que ha realizado, ver su estado y vigencia, y descargar el recibo en formato PDF de los pagos aprobados. |
+| Datos entrada | Sesión del estudiante y clic en "Descargar recibo PDF" (opcional) |
+| Datos salida | Tabla paginada con historial de donaciones y archivo PDF descargable |
+| Actor | Estudiante |
+| Requerimiento base | RQ19 |
+| Precondiciones | El estudiante debe estar autenticado |
+| Postcondiciones | El estudiante visualiza sus transacciones o descarga su comprobante PDF |
+
+### Flujo
+
+| Actor | Sistema |
+| :--- | :--- |
+| 1. Ingresa a la pantalla "Historial de Donaciones" | 1.1 Consultar las donaciones del estudiante y mostrar tabla con: ID transacción, fecha/hora, monto fijo, monto adicional, monto total, método de pago, periodo cubierto, estado y botones "DESCARGAR RECIBO PDF" y "SALIR" |
+| 2. Hace clic en "DESCARGAR RECIBO PDF" en una donación aprobada | |
+| | 3. Validar que la donación pertenezca al estudiante y esté en estado `Aprobado` |
+| | 4. Generar y descargar el comprobante en formato PDF |
+
+### Excepciones
+
+| Paso | Solución |
+| :--- | :--- |
+| 1. El estudiante no ha realizado donaciones | 1.1 Mensaje en pantalla: "Aún no registra donaciones" con botón "HACER DONACIÓN" |
+| 4. Error al generar el archivo PDF | 4.1 Mensaje en pantalla: "No se pudo generar el recibo en este momento, intente nuevamente" |
+
+---
+
+## CU17 — Enviar y responder mensajes asíncronos por curso
+
+### Identificación
+
+| Campo | Información |
+| :--- | :--- |
+| Autor | David Rojas |
+| Nombre | Enviar y responder mensajes asíncronos por curso |
+| Descripción | Permite la comunicación interna por mensajes entre estudiantes inscritos y el docente del curso mediante hilos organizados por curso (sin requerir chat en vivo). |
+| Datos entrada | Curso relacionado, destinatario (docente o estudiante inscrito), asunto (máx. 120 caracteres), cuerpo del mensaje (máx. 2000 caracteres) y archivo adjunto opcional (PDF/JPG/PNG máx. 5 MB) |
+| Datos salida | Mensaje almacenado en el hilo del curso con estado "No leído" para el destinatario |
+| Actor | Estudiante / Docente |
+| Requerimiento base | RQ20 |
+| Precondiciones | El actor debe estar autenticado; el estudiante debe estar inscrito en el curso del docente |
+| Postcondiciones | El mensaje queda visible en la bandeja de ambos usuarios y dispara aviso por correo (CU21) |
+
+### Flujo
+
+| Actor | Sistema |
+| :--- | :--- |
+| 1. Ingresa a la pantalla "Mensajes" y selecciona "Nuevo mensaje" o un hilo existente | 1.1 Mostrar lista de hilos por curso (indicando `Leído`/`No leído`) y botones "ENVIAR MENSAJE", "RESPONDER" y "SALIR" |
+| 2. Selecciona curso, destinatario, escribe asunto, contenido y adjunta archivo (opcional) | |
+| 3. Hace clic en "ENVIAR MENSAJE" (o "RESPONDER") | |
+| | 4. Validar que el estudiante esté inscrito en ese curso y que asunto/cuerpo no estén vacíos |
+| | 5. Validar formato y tamaño del adjunto (si existe) |
+| | 6. Guardar el mensaje en base de datos, mostrar mensaje "Mensaje enviado" y notificar por correo al destinatario |
+
+### Excepciones
+
+| Paso | Solución |
+| :--- | :--- |
+| 4. Campos obligatorios vacíos o límite de caracteres excedido | 4.1 Mensaje en pantalla: "Debe ingresar asunto y mensaje dentro del límite permitido" |
+| | 4.2 Permanecer en la pantalla de redacción |
+| 5. Archivo adjunto no permitido o mayor a 5 MB | 5.1 Mensaje en pantalla: "Solo se permiten archivos PDF, JPG o PNG de máximo 5 MB" |
+
+---
+
+## CU18 — Recuperar contraseña
+
+### Identificación
+
+| Campo | Información |
+| :--- | :--- |
+| Autor | David Rojas |
+| Nombre | Recuperar contraseña |
+| Descripción | Permite a cualquier usuario restablecer su contraseña olvidada mediante un código temporal enviado a su correo electrónico registrado. |
+| Datos entrada | Paso 1: correo electrónico. Paso 2: código temporal, nueva contraseña y confirmar nueva contraseña |
+| Datos salida | Contraseña actualizada y cifrada en base de datos |
+| Actor | Estudiante / Docente / Superusuario |
+| Requerimiento base | RQ21 |
+| Precondiciones | El usuario debe tener una cuenta registrada en el sistema |
+| Postcondiciones | El usuario puede iniciar sesión con su nueva contraseña |
+
+### Flujo
+
+| Actor | Sistema |
+| :--- | :--- |
+| 1. Hace clic en "Olvidé mi contraseña" y digita su correo electrónico | 1.1 Mostrar formulario con campo correo y botones "ENVIAR CÓDIGO" y "CANCELAR" |
+| 2. Hace clic en "ENVIAR CÓDIGO" | 2.1 Validar formato del correo; si existe, generar código temporal (15 min) y enviarlo por correo |
+| | 2.2 Mostrar mensaje genérico de confirmación y pasar a pantalla de restablecimiento |
+| 3. Digita código recibido, nueva contraseña, confirmación y hace clic en "RESTABLECER CONTRASEÑA" | |
+| | 4. Validar código vigente, fortaleza de la contraseña y coincidencia |
+| | 5. Actualizar contraseña cifrada, invalidar el código y mostrar mensaje de éxito redirigiendo a login |
+
+### Excepciones
+
+| Paso | Solución |
+| :--- | :--- |
+| 4. Código incorrecto o vencido | 4.1 Mensaje en pantalla: "El código es inválido o ha expirado, solicite uno nuevo" |
+| 4. Contraseña débil o no coincidente | 4.1 Mensaje en pantalla: "La contraseña debe tener mínimo 8 caracteres, mayúscula, minúscula y número, y coincidir en ambos campos" |
+
+---
+
+## CU19 — Actualizar perfil de usuario
+
+### Identificación
+
+| Campo | Información |
+| :--- | :--- |
+| Autor | David Rojas |
+| Nombre | Actualizar perfil de usuario |
+| Descripción | Permite al usuario consultar y modificar sus datos personales básicos (nombres, apellidos, teléfono y contraseña). |
+| Datos entrada | Nombres, apellidos, teléfono y opcionalmente contraseña actual + nueva contraseña |
+| Datos salida | Perfil actualizado en base de datos |
+| Actor | Estudiante / Docente / Superusuario |
+| Requerimiento base | RQ22 |
+| Precondiciones | El usuario debe estar autenticado |
+| Postcondiciones | Los nuevos datos quedan guardados y visibles en la cuenta |
+
+### Flujo
+
+| Actor | Sistema |
+| :--- | :--- |
+| 1. Ingresa a la pantalla "Mi Perfil" | 1.1 Cargar los datos actuales del usuario y mostrar botones "GUARDAR CAMBIOS" y "SALIR" |
+| 2. Edita nombres, apellidos, teléfono o contraseña y hace clic en "GUARDAR CAMBIOS" | |
+| | 3. Validar campos obligatorios y (si cambia contraseña) verificar contraseña actual y fortaleza de la nueva |
+| | 4. Persistir cambios en base de datos y mostrar mensaje "Perfil actualizado correctamente" |
+
+### Excepciones
+
+| Paso | Solución |
+| :--- | :--- |
+| 3. Contraseña actual incorrecta | 3.1 Mensaje en pantalla: "La contraseña actual ingresada no es correcta" |
+| | 3.2 Volver a la pantalla de perfil |
+| 3. Campos obligatorios vacíos | 3.1 Mensaje en pantalla: "Nombres y apellidos son obligatorios" |
+
+---
+
+## CU20 — Consultar seguimiento académico de estudiantes
+
+### Identificación
+
+| Campo | Información |
+| :--- | :--- |
+| Autor | David Rojas |
+| Nombre | Consultar seguimiento académico de estudiantes |
+| Descripción | Permite al Docente (en sus cursos) y al Superusuario (en todos los cursos) consultar el listado de estudiantes inscritos, su avance módulo a módulo y sus calificaciones. |
+| Datos entrada | Selección de curso y filtros opcionales |
+| Datos salida | Tabla de progreso académico por estudiante (membresía, módulo actual, porcentaje de avance, calificaciones y estado final) |
+| Actor | Docente / Superusuario |
+| Requerimiento base | RQ23 |
+| Precondiciones | El actor debe estar autenticado y el curso debe existir |
+| Postcondiciones | El actor visualiza el desempeño de los estudiantes inscritos |
+
+### Flujo
+
+| Actor | Sistema |
+| :--- | :--- |
+| 1. Selecciona un curso y entra a "Seguimiento de Estudiantes" | 1.1 Validar permisos del actor sobre el curso |
+| | 2. Consultar inscripciones, progreso por módulo y resultados de examen final |
+| | 3. Mostrar tabla con botones "VER DETALLE" y "SALIR" |
+| 4. Hace clic en "VER DETALLE" de un estudiante | 4.1 Mostrar el desglose de módulos completados y calificaciones obtenidas |
+
+### Excepciones
+
+| Paso | Solución |
+| :--- | :--- |
+| 2. El curso aún no tiene estudiantes inscritos | 2.1 Mensaje en pantalla: "Este curso aún no tiene estudiantes inscritos" |
+
+---
+
+## CU21 — Enviar notificaciones automáticas por correo
+
+### Identificación
+
+| Campo | Información |
+| :--- | :--- |
+| Autor | David Rojas |
+| Nombre | Enviar notificaciones automáticas por correo |
+| Descripción | El sistema envía correos electrónicos automáticos ante eventos clave: pago aprobado, aviso de vencimiento Premium (3 días antes), nuevo mensaje interno y recordatorio de clase en vivo. |
+| Datos entrada | Evento disparador, destinatario (correo) y datos de la plantilla |
+| Datos salida | Correo electrónico enviado y registro en log de envíos |
+| Actor | Sistema |
+| Requerimiento base | RQ24 |
+| Precondiciones | Servicio SMTP configurado correctamente en variables de entorno |
+| Postcondiciones | El usuario recibe el aviso oportuno en su correo electrónico |
+
+### Flujo
+
+| Actor | Sistema |
+| :--- | :--- |
+| 1. Ocurre un evento del sistema (pago aprobado, nuevo mensaje o tarea programada diaria) | 1.1 Identificar usuarios destinatarios y seleccionar la plantilla de correo correspondiente |
+| | 2. Construir el asunto y cuerpo del correo con los datos del evento |
+| | 3. Enviar el correo de forma asíncrona mediante Spring Mail |
+| | 4. Registrar resultado del envío en los logs del sistema |
+
+### Excepciones
+
+| Paso | Solución |
+| :--- | :--- |
+| 3. Falla temporal del servidor SMTP | 3.1 Registrar el error en logs y programar reintento automático (hasta 3 intentos) sin bloquear la operación principal del usuario |
+
+---
+
+## CU22 — Configurar monto base de donación y categorías
+
+### Identificación
+
+| Campo | Información |
+| :--- | :--- |
+| Autor | David Rojas |
+| Nombre | Configurar monto base de donación y categorías |
+| Descripción | Permite al Superusuario definir o actualizar el valor del monto fijo mensual de la donación y administrar las categorías de cursos disponibles en la plataforma. |
+| Datos entrada | Monto fijo mensual base (numérico > 0) y lista de categorías de cursos |
+| Datos salida | Configuración global actualizada en `system_settings` |
+| Actor | Superusuario |
+| Requerimiento base | RQ25 |
+| Precondiciones | El Superusuario debe estar autenticado |
+| Postcondiciones | Todas las nuevas donaciones tomarán el nuevo monto fijo base actualizado |
+
+### Flujo
+
+| Actor | Sistema |
+| :--- | :--- |
+| 1. Ingresa a la pantalla "Configuración Global" | 1.1 Mostrar monto fijo mensual actual, categorías y botones "GUARDAR CONFIGURACIÓN" y "SALIR" |
+| 2. Modifica el monto base o agrega/edita categorías y hace clic en "GUARDAR CONFIGURACIÓN" | |
+| | 3. Validar que el monto sea numérico y mayor que cero, y que las categorías no estén vacías ni duplicadas |
+| | 4. Persistir cambios en base de datos, registrar en auditoría y mostrar mensaje de éxito |
+
+### Excepciones
+
+| Paso | Solución |
+| :--- | :--- |
+| 3. Monto menor o igual a cero o categoría vacía | 3.1 Mensaje en pantalla: "El monto fijo mensual debe ser mayor a cero y las categorías no pueden estar vacías" |
+| | 3.2 Permanecer en la pantalla de configuración |
+
+
+## CU23 — Crear y administrar chats de IA y documentación
+
+### Identificación
+
+| Campo | Información |
+| :--- | :--- |
+| Autor | David Rojas |
+| Nombre | Crear y administrar chats de IA y documentación |
+| Descripción | Permite exclusivamente al Superusuario crear, editar, activar/desactivar y eliminar asistentes de IA (iniciando con Fonoaudiología y futuros chats), definir si su acceso es Gratuito o Solo Premium y cargar la documentación oficial validada. |
+| Datos entrada | Nombre del chat, especialidad/temática, descripción, tipo de acceso (`Gratuito / Todos` o `Solo Premium`), texto obligatorio de descargo de responsabilidad, archivos de documentación (`PDF`, `DOCX`, `TXT`, `CSV` anonimizados) y estado (`Activo`/`Inactivo`) |
+| Datos salida | Chat de IA creado/actualizado y documentos enviados a proceso de indexación (CU25) |
+| Actor | Superusuario |
+| Requerimiento base | RQ28 |
+| Precondiciones | El Superusuario debe estar autenticado y contar con documentación validada y anonimizada |
+| Postcondiciones | El chat queda disponible para los usuarios según el tipo de acceso definido |
+
+### Flujo
+
+| Actor | Sistema |
+| :--- | :--- |
+| 1. Ingresa al módulo "Gestión de Chats IA" y selecciona "Crear chat" (o edita uno existente) | 1.1 Mostrar formulario con campos del chat, selector de acceso (`Gratuito`/`Premium`), cargador de documentos y botones "CREAR CHAT", "EDITAR", "CARGAR/REINDEXAR DOCUMENTACIÓN", "ELIMINAR" y "SALIR" |
+| 2. Digita los datos, adjunta la documentación oficial y hace clic en "CREAR CHAT" | |
+| | 3. Validar campos obligatorios, texto de descargo de responsabilidad y formato de archivos adjuntos |
+| | 4. Guardar la configuración del chat en base de datos y almacenar los documentos |
+| | 5. Invocar al microservicio Python para indexar la documentación (CU25) y mostrar mensaje de éxito |
+
+### Excepciones
+
+| Paso | Solución |
+| :--- | :--- |
+| 3. Campos obligatorios vacíos o falta texto de descargo | 3.1 Mensaje en pantalla: "Complete todos los campos obligatorios incluyendo el aviso de descargo de responsabilidad" |
+| 3. Archivo en formato no soportado | 3.1 Mensaje en pantalla: "Solo se permiten archivos PDF, DOCX, TXT o CSV" |
+
+---
+
+## CU24 — Consultar chat con IA / ML (Fonoaudiología y otros)
+
+### Identificación
+
+| Campo | Información |
+| :--- | :--- |
+| Autor | David Rojas |
+| Nombre | Consultar chat con IA / ML (Fonoaudiología) |
+| Descripción | Permite al usuario autorizado interactuar con el asistente de IA en fonoaudiología (u otros chats creados por el Superusuario) para recibir orientación preliminar y respuestas basadas en la documentación oficial, dejando siempre claro que no reemplaza a un especialista. |
+| Datos entrada | Aceptación obligatoria del aviso de no diagnóstico, rango de edad del paciente, área de consulta (`Habla/Pronunciación`, `Lenguaje`, `Voz`, `Deglución`, `Audición`, `Otro`), síntomas principales, tiempo de evolución y pregunta adicional |
+| Datos salida | Valoración orientativa preliminar (nivel de prioridad sugerido) y respuesta conversacional respaldada en documentación oficial con aviso de descargo al pie |
+| Actor | Estudiante (según acceso Gratuito o Premium definido por Superusuario) |
+| Requerimiento base | RQ29 |
+| Precondiciones | El usuario debe estar autenticado, el chat debe estar activo y el usuario debe cumplir el tipo de acceso (`Gratuito` o `Premium`) |
+| Postcondiciones | Se guarda el historial privado de la conversación y se entrega la orientación al usuario |
+
+### Flujo
+
+| Actor | Sistema |
+| :--- | :--- |
+| 1. Selecciona el chat (ej. "Asistente de Fonoaudiología") | 1.1 Validar que el usuario tenga permiso según membresía (`General`/`Premium`) |
+| | 2. Mostrar aviso obligatorio indicando que la herramienta es solo orientativa y **no reemplaza a un especialista**, con casilla de aceptación |
+| 3. Marca la casilla de aceptación, llena los datos de orientación (edad, área, síntomas, tiempo de evolución, pregunta) y hace clic en "OBTENER ORIENTACIÓN" | |
+| | 4. Validar aceptación del aviso y campos obligatorios |
+| | 5. Enviar solicitud desde Spring Boot al microservicio Python (ML + RAG) |
+| | 6. Mostrar la orientación preliminar y respuesta basada en la documentación oficial, incluyendo el descargo de responsabilidad al pie y botones "ENVIAR CONSULTA", "NUEVA CONVERSACIÓN" y "SALIR" |
+
+### Excepciones
+
+| Paso | Solución |
+| :--- | :--- |
+| 1. Usuario General intenta abrir un chat configurado como `Solo Premium` | 1.1 Mensaje en pantalla: "Este asistente es exclusivo para usuarios Premium" con botón "IR A DONACIONES" |
+| 4. Usuario no marca la casilla de aceptación del descargo | 4.1 Bloquear envío y mostrar mensaje: "Debe aceptar el aviso informativo antes de utilizar el asistente" |
+| 5. Microservicio de IA temporalmente no disponible | 5.1 Mensaje en pantalla: "El asistente no está disponible en este momento, intente nuevamente más tarde" |
+
+---
+
+## CU25 — Indexar documentación (RAG) y entrenar modelo ML
+
+### Identificación
+
+| Campo | Información |
+| :--- | :--- |
+| Autor | David Rojas |
+| Nombre | Indexar documentación (RAG) y entrenar modelo ML |
+| Descripción | Procesa los documentos oficiales subidos por el Superusuario para generar vectores semánticos (RAG) en PostgreSQL (`pgvector`) y entrena/actualiza el modelo supervisado de Machine Learning a partir de casos estructurados anonimizados. |
+| Datos entrada | Documentos oficiales (`PDF`, `DOCX`, `TXT`) para RAG y/o tabla `CSV` de casos anonimizados etiquetados por especialistas para ML |
+| Datos salida | Fragmentos vectorizados en `ai_document_chunks` y archivo de modelo ML versionado (`.joblib`) con métricas de validación |
+| Actor | Sistema (Microservicio Python) / Superusuario |
+| Requerimiento base | RQ30 |
+| Precondiciones | El Superusuario ha cargado documentación válida desde CU23 |
+| Postcondiciones | El chat queda actualizado con el nuevo conocimiento documental y/o modelo ML |
+
+### Flujo
+
+| Actor | Sistema |
+| :--- | :--- |
+| 1. Superusuario hace clic en "CARGAR / REINDEXAR DOCUMENTACIÓN" | 1.1 Spring Boot notifica al microservicio Python el ID del chat y los archivos cargados |
+| | 2. Extraer texto limpio de los documentos, dividir en fragmentos (*chunks*) y generar vectores (*embeddings*) |
+| | 3. Almacenar vectores en PostgreSQL (`pgvector`) y marcar documento como `INDEXED` |
+| | 4. Si se cargó dataset `CSV` de casos etiquetados: dividir 80/20, entrenar modelo supervisado (`scikit-learn`), evaluar métricas y guardar versión del modelo |
+| | 5. Devolver estado de finalización al panel del Superusuario |
+
+### Excepciones
+
+| Paso | Solución |
+| :--- | :--- |
+| 2. PDF escaneado sin texto legible o archivo corrupto | 2.1 Marcar documento en estado `ERROR` y mostrar mensaje: "No se pudo extraer texto del archivo; verifique que no esté protegido o dañado" |
+| 4. Dataset CSV sin columnas requeridas o con muy pocos registros | 4.1 Mantener la versión anterior del modelo activa y mostrar detalle de las columnas faltantes |
+
+---
+
+## CU26 — Descargar certificado PDF de finalización
+
+### Identificación
+
+| Campo | Información |
+| :--- | :--- |
+| Autor | David Rojas |
+| Nombre | Descargar certificado PDF de finalización |
+| Descripción | Permite al estudiante generar y descargar un certificado oficial en formato PDF una vez aprobado el examen final de un curso. |
+| Datos entrada | Selección de curso completado y clic en "DESCARGAR CERTIFICADO PDF" |
+| Datos salida | Archivo PDF con nombre del estudiante, curso, fecha de aprobación, nombre de la fundación y código único de verificación |
+| Actor | Estudiante |
+| Requerimiento base | RQ31 |
+| Precondiciones | El estudiante debe estar autenticado y haber aprobado el examen final del curso (CU13) |
+| Postcondiciones | El estudiante obtiene su certificado descargado en PDF |
+
+### Flujo
+
+| Actor | Sistema |
+| :--- | :--- |
+| 1. Abre un curso en estado "Completado" y hace clic en "DESCARGAR CERTIFICADO PDF" | 1.1 Verificar en base de datos que la inscripción tenga estado `COMPLETED` |
+| | 2. Generar (o recuperar) código único de verificación del certificado |
+| | 3. Construir el documento PDF con los datos oficiales y entregarlo para descarga |
+
+### Excepciones
+
+| Paso | Solución |
+| :--- | :--- |
+| 1. El estudiante intenta descargar certificado sin aprobar el examen final | 1.1 Bloquear descarga y mostrar mensaje: "Debe completar todos los módulos y aprobar el examen final para obtener el certificado" |
+
+---
+
+## CU27 — Consultar y exportar reportes administrativos
+
+### Identificación
+
+| Campo | Información |
+| :--- | :--- |
+| Autor | David Rojas |
+| Nombre | Consultar y exportar reportes administrativos |
+| Descripción | Permite al Superusuario consultar indicadores clave de la fundación (donaciones mensuales, usuarios Generales vs. Premium, finalización de cursos y uso agregado de chats IA) y exportarlos a CSV/Excel. |
+| Datos entrada | Rango de fechas (`fecha_inicio`, `fecha_fin`) y tipo de reporte |
+| Datos salida | Tablas/gráficos de métricas en pantalla y archivo descargable en formato CSV/Excel |
+| Actor | Superusuario |
+| Requerimiento base | RQ32 |
+| Precondiciones | El Superusuario debe estar autenticado |
+| Postcondiciones | El Superusuario visualiza los indicadores o descarga el reporte filtrado |
+
+### Flujo
+
+| Actor | Sistema |
+| :--- | :--- |
+| 1. Ingresa al panel "Reportes" | 1.1 Mostrar filtros de fecha, selector de reporte y botones "FILTRAR POR FECHAS", "EXPORTAR A CSV/EXCEL" y "SALIR" |
+| 2. Selecciona el rango de fechas y hace clic en "FILTRAR POR FECHAS" | 2.1 Consultar métricas agregadas en base de datos (sin exponer datos clínicos identificables del chat) y mostrar resultados en pantalla |
+| 3. Hace clic en "EXPORTAR A CSV/EXCEL" | 3.1 Generar y descargar el archivo con los datos filtrados |
+
+### Excepciones
+
+| Paso | Solución |
+| :--- | :--- |
+| 2. Fecha inicial mayor a fecha final | 2.1 Mensaje en pantalla: "La fecha inicial no puede ser posterior a la fecha final" |
+| 2. No existen datos en el rango seleccionado | 2.1 Mensaje en pantalla: "No se encontraron registros para el rango de fechas seleccionado" |
+
+
+---
+
+## CU28 — Conversar con el Asistente IA Híbrido y configurar motor Gemini
+
+| Campo | Detalle |
+| :--- | :--- |
+| **Código / Requerimiento** | `CU28` / `RQ34` (Prioridad Baja — Fase 3) |
+| **Autor** | David Rojas |
+| **Actores** | Estudiante, Docente, Superusuario |
+| **Descripción** | Permite mantener una conversación interactiva por burbujas con cualquier asistente IA activo (desde el catálogo de Cursos, Aula Virtual o barra superior), combinando triaje Machine Learning (`RandomForest`), búsqueda documental RAG limpia (`pgvector`) y motor híbrido (Google Gemini API configurable por el Superusuario o respaldo conversacional local). |
+| **Precondiciones** | Usuario autenticado; al menos un asistente IA activo. |
+
+### Flujo Principal
+| Actor | Sistema |
+| :--- | :--- |
+| 1. Accede al asistente desde `/cursos`, el aula del curso o `/asistente-ia` y selecciona el chat deseado. | 2. Muestra la ventana de chat con el aviso de responsabilidad obligatorio y saludo inicial. |
+| 3. Pulsa **"Acepto el aviso · Iniciar chat ahora"**. | 4. Habilita el campo de texto y los chips de respuesta rápida. |
+| 5. Escribe su consulta o pulsa un chip sugerido. | 6. Extrae contexto (edad, área, evolución), consulta fragmentos limpios en `pgvector`, ejecuta el modelo `RandomForest` cuando hay contexto suficiente y redacta una respuesta breve y empática (vía Gemini API o motor guiado local) con pregunta de seguimiento y respaldo documental desplegable. |
+| 7. *(Superusuario)* En `6. Chats IA & RAG`, configura o limpia la `GEMINI_API_KEY` y el modelo Gemini. | 8. Persiste la clave en `configuracion_sistema` (mostrándola enmascarada), registra `LogAuditoria` y activa el motor en tiempo real sin reiniciar contenedores. |
+
+### Excepciones
+- **E1 (Sin aceptar aviso):** El backend rechaza el envío con `DISCLAIMER_REQUERIDO`.
+- **E2 (Chat Premium y Estudiante General):** Devuelve `REQUIERE_PREMIUM` y ofrece botón **"Hacerme Premium"**.
+- **E3 (Fallo de red o sin API Key Gemini):** Aplica automáticamente el motor conversacional guiado local sin interrumpir al usuario.
+
+---
+
+## CU29 — Administrar identidad SEO, sitemap dinámico y vista pública de cursos
+
+| Campo | Detalle |
+| :--- | :--- |
+| **Código / Requerimiento** | `CU29` / `RQ35` (Prioridad Baja — Fase 3) |
+| **Autor** | David Rojas |
+| **Actores** | Superusuario, Visitante / Buscadores (Googlebot) |
+| **Descripción** | Permite al Superusuario administrar en caliente los parámetros SEO y Google Search Console, mientras el sistema expone `/sitemap.xml`, `/robots.txt` y páginas públicas individuales por curso (`/cursos/{id}-{slug}`) con metadatos Open Graph y datos estructurados `JSON-LD Schema.org`. |
+| **Precondiciones** | Cursos publicados (`PUBLICADO`) para figurar en el sitemap y vista pública. |
+
+### Flujo Principal
+| Actor | Sistema |
+| :--- | :--- |
+| 1. *(Superusuario)* Ingresa a `4. Configuración Global` y actualiza nombre oficial, URL pública, descripción SEO, palabras clave, ciudad/país y código de Google Search Console. | 2. Valida los campos obligatorios, guarda en `configuracion_sistema` y registra `ACTUALIZAR_CONFIG_SEO` en `logs_auditoria`. |
+| 3. *(Buscador / Visitante)* Solicita `/robots.txt`, `/sitemap.xml` o `/cursos/{id}-{slug}`. | 4. Nginx sirve el XML/TXT dinámico desde Spring Boot con compresión `gzip`; React renderiza el temario público del curso inyectando `title`, `description`, `canonical`, Open Graph y `JSON-LD Course`. |
+
+### Excepciones
+- **E1 (Curso en BORRADOR o inexistente):** La vista pública informa que el curso no está publicado y enlaza de regreso a `/cursos`.
+
